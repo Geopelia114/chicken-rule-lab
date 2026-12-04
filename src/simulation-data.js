@@ -1,5 +1,5 @@
 'use strict';
-// Computed survey results: three little-endian bytes per experiment.
+// 起点图谱的实算结果。每个实验占三个字节，低位在前。
 const seedOnsetTable = [
   "+SYASggAZbQAwAYANgEATQIAyDkAiBwAqxIA1ywA2xkAEAgA7wIAaA4ABQIAegwA4QEAPxIA+AUA44QANgEATQIAJWAAmR8AnxIAsxkALwMA4wwAzgkAfAMA",
   "nSQAkBAAnwIA5gYAUgYA9j0AYAkA4QAA6xYAZycA0AMAIQEA7wIAtwEAnAMAXQEApzgAnx8AbBEACTMAHQEAywMAFS4A7gIAzgEA8AMAAQMAaAMAVwMAXjgA",
@@ -2408,7 +2408,7 @@ const pairResultTable = [
   "AQAAAQAAAQAAAQAAAQAAAQAAAQAAAQAAAQAAAQAAAQAAAQAAAQAAAQAAAQAAlMgAAQAAAQAAAQAAAQAAAQAAZPoAAQAAvKkAAQAAhA8BAQAAAQAAAQAAAQAA",
   "AQAA9M8BAQAADLQAAQAAAQAAAQAAAQAAAQAAxPoAAQAAAQAAAQAAAQAAAQAALDIBAQAAAQAAAQAAAQAAAQAA"
 ].join('');
-// Exact empty-ground triangle checkpoints. Materialize a fresh board only when requested.
+// 十二色三角从空地起跑的实算存档。跳到相应步数时才还原棋盘。
 const triangleBookmarks = [
   { tick: 99999000000, snapshot: () => ({
       v: 1,

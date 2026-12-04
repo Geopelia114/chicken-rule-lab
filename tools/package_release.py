@@ -1,7 +1,7 @@
-"""Build the standalone HTML release from the same files used by index.html."""
-import argparse
+"""把 index.html 使用的样式和脚本打包成可离线打开的单个网页。"""
 from pathlib import Path
 import re
+import sys
 from tempfile import NamedTemporaryFile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -17,21 +17,25 @@ def standalone_html():
     def inline_script(match):
         source = (ROOT / match[1]).read_text(encoding="utf-8")
         if "</script" in source.lower():
-            raise ValueError(f"Script contains an HTML closing tag: {match[1]}")
+            raise ValueError(f"脚本 {match[1]} 中含有会提前结束脚本的 HTML 标签。")
         return f"<script>\n{source}</script>"
 
     page, scripts = re.subn(r'<script src="(src/[\w-]+\.js)"></script>', inline_script, page)
     if styles != 1 or not scripts or '<script src=' in page:
-        raise ValueError("Unresolved dependencies in index.html")
+        raise ValueError("index.html 引用的样式或脚本未全部打包。")
     return page
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("version", help="Release tag, for example v1.0")
-    version = parser.parse_args().version
-    if not re.fullmatch(r"v\d+(?:\.\d+)+", version):
-        parser.error("Expected a tag such as v1.0")
+    args = sys.argv[1:]
+    usage = "用法\n  python tools/package_release.py <版本标签>\n示例\n  python tools/package_release.py v1.0"
+    if args in (["-h"], ["--help"]):
+        print(f"{__doc__}\n\n{usage}")
+        return 0
+    if len(args) != 1 or not re.fullmatch(r"v\d+(?:\.\d+)+", args[0]):
+        print(f"请提供一个版本标签，例如 v1.0。\n\n{usage}", file=sys.stderr)
+        return 2
+    version = args[0]
 
     destination = ROOT / "dist" / f"chicken-rule-lab-{version}.zip"
     destination.parent.mkdir(exist_ok=True)
@@ -47,8 +51,9 @@ def main():
         scratch.replace(destination)
     finally:
         scratch.unlink(missing_ok=True)
-    print(destination)
+    print(f"已生成离线包 {destination}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

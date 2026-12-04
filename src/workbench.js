@@ -80,8 +80,10 @@ function snapshotWorld(s,nearby=false){
   spec.title=s.title+' · 第 '+format(sim.tick)+' 步'+(nearby?'局部':'');
   return spec;
 }
+class ExperimentError extends Error {}
+function experimentMessage(error,fallback){return error instanceof ExperimentError?error.message:fallback;}
 function checkSpec(data){
-  const bad=why=>{throw Error(why);};
+  const bad=why=>{throw new ExperimentError(why);};
   const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
   const integer=(v,lo,hi)=>Number.isInteger(v)&&v>=lo&&v<=hi;
   if(!obj(data)||data.version!==1||![2,3].includes(data.dimension))bad('需要方块鸡实验场的第 1 版方案文件。');
@@ -153,7 +155,7 @@ function switchPalette(spec){
 }
 
 
-// First appearance of each filmed letter pixel, in grid order. Off-camera strokes use the repeated S.
+// 按网格顺序记录原片里各个字母像素首次出现的步数。镜头外的笔画参照另一个 S 补全。
 const filmedInkSteps=[
   [0,50,51,52,53,0,72,0,0,0,76,0,95,97,98,99,0,0,0,134,135,136,137,0,0,166,165,164,0,0,171,173,174,175,0,0,201,200,203,0,221,222,223,224,0,0,250,251,252,254,255],
   [58,0,0,0,0,0,71,0,0,0,77,0,94,0,0,0,101,0,142,0,0,0,0,0,148,0,0,0,162,0,182,0,0,0,177,0,0,199,0,0,220,0,0,0,226,0,249,0,0,0,0],
@@ -175,7 +177,7 @@ const pixelGlyphs={
  V:'10001/10001/10001/10001/10001/01010/00100',W:'10001/10001/10001/10101/10101/10101/01010',X:'10001/10001/01010/00100/01010/10001/10001',
  Y:'10001/10001/01010/00100/00100/00100/00100',Z:'11111/00001/00010/00100/01000/10000/11111',' ':'000/000/000/000/000/000/000'
 };
-// Preserve the low-resolution, straight-legged R and square-ended E of the filmed sign.
+// 保留原片像素字形的细节，包括 R 的直斜腿和 E 的方形笔端。
 pixelGlyphs.R='11110/10001/11110/10001/10001/10001/10001';
 pixelGlyphs.B='11110/10001/11110/10001/10001/10001/11110';
 pixelGlyphs.C='01110/10001/10000/10000/10000/10001/01110';
@@ -628,7 +630,7 @@ async function saveDraft(){
     const spec=checkSpec(draft),id=savedDraftId||('saved-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7));
     savedDraftId=id;const ok=await writeShelfEntry(id,spec);
     putSavedOption(id,spec);keepDraft();if(ok)wbNote('已保存「'+spec.title+'」，可以从实验列表或「我的方案」打开。');renderLibrary();
-  }catch(e){wbNote(e.message);}
+  }catch(e){wbNote(experimentMessage(e,'无法保存方案，请重新尝试或导出到文件。'));}
 }
 async function removeSaved(id){
   const spec=library.get(id);if(!spec||!await writeShelfEntry(id,null))return;
@@ -671,7 +673,7 @@ $('workbench-open').onclick=()=>openWorkshop();$('studio-shortcut').onclick=()=>
 $('wb-close').onclick=()=>studio.close();studio.addEventListener('close',()=>{if(studio.open)return;if(openSource)keepDraft();if(returnPlay){returnPlay=false;togglePlay();}});
 $('wb-tabs').onclick=e=>{const key=e.target.closest('button')?.dataset.panel;if(key)openPanel(key);};
 $('wb-save').onclick=saveDraft;
-$('wb-run').onclick=()=>{try{syncDraftCells();runSpec(draft);}catch(e){wbNote(e.message);}};
+$('wb-run').onclick=()=>{try{syncDraftCells();runSpec(draft);}catch(e){wbNote(experimentMessage(e,'当前方案无法运行，请检查地面、个体和规则设置。'));}};
 $('wb-name').oninput=e=>{draft.title=e.target.value;};
 $('wb-layer').onchange=e=>{boardLayer=e.target.value;hintBoard();fitDrawing();};
 function changeHeight(y){editY=limit(Math.round(y)||0,-coordLimit,coordLimit);$('wb-height').value=editY;hintBoard();queueBoard();}
@@ -728,11 +730,14 @@ $('wb-add-agent').onclick=()=>{const a=draft.agents[agentIndex].slice();a[0]++;d
 $('wb-export').onclick=()=>{try{
   syncDraftCells();const spec=checkSpec(draft),blob=new Blob([JSON.stringify(spec,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=el('a');
   a.href=url;a.download=(spec.title.replace(/[\\/:*?"<>|]/g,'_')||'我的实验')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);wbNote('已导出方案文件。');
-}catch(e){wbNote(e.message);}};
+}catch(e){wbNote(experimentMessage(e,'导出方案失败，请重新尝试。'));}};
 $('wb-import').onclick=()=>$('wb-file').click();$('wb-file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;try{
     const spec=checkSpec(JSON.parse(await f.text()));savedDraftId=null;stageDraft(spec,spec.plot?'target':'cells');resetBatchData();$('wb-name').value=draft.title;openPanel('board');requestAnimationFrame(fitDrawing);wbNote('已导入「'+spec.title+'」。');
-  }catch(err){wbNote('导入失败。'+err.message);}e.target.value='';
+  }catch(err){
+    const detail=err instanceof SyntaxError?'文件内容不是有效的 JSON。':experimentMessage(err,'无法读取这个方案文件。');
+    wbNote('导入失败。'+detail);
+  }e.target.value='';
 };
 studio.addEventListener('keydown',e=>{if(panelName==='board'&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!e.target.matches('input,select,textarea')){e.preventDefault();historyMove(!e.shiftKey);}});
 
@@ -743,12 +748,12 @@ $('wb-pic-file').onchange=async e=>{
   const target=draft,layer=boardLayer,y=editY;
   try{
     const width=$('wb-pic-size').valueAsNumber,x0=$('wb-pic-x').valueAsNumber,z0=$('wb-pic-z').valueAsNumber;
-    if(!Number.isInteger(width)||width<1||width>512||![x0,z0].every(n=>Number.isInteger(n)&&Math.abs(n)<=coordLimit-512))throw Error('请填写 1–512 格的宽度和有效的起点坐标。');
+    if(!Number.isInteger(width)||width<1||width>512||![x0,z0].every(n=>Number.isInteger(n)&&Math.abs(n)<=coordLimit-512))throw new ExperimentError('请填写 1–512 格的宽度和有效的起点坐标。');
     const image=await createImageBitmap(file);
     try{
       if(target!==draft||layer!==boardLayer||y!==editY||!studio.open)return;
       const height=Math.max(1,Math.round(image.height*width/image.width));
-      if(height>2048||height*width>262144)throw Error('图片按此比例会超过画板单次导入上限，请调小宽度。');
+      if(height>2048||height*width>262144)throw new ExperimentError('图片按此比例会超过画板单次导入上限，请调小宽度。');
       const c=document.createElement('canvas');c.width=width;c.height=height;const g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(image,0,0,width,height);
       const px=g.getImageData(0,0,width,height).data,palette=draft.materials.map(m=>({id:m.id,rgb:[1,3,5].map(i=>parseInt(m.hex.slice(i,i+2),16))}));
       const rec=editRecord(layer),lookup=new Map();
@@ -763,7 +768,7 @@ $('wb-pic-file').onchange=async e=>{
       }
       commitRecord(rec);fitDrawing();wbNote('图片已铺入 '+width+' × '+height+' 格区域，改动 '+format(rec.diff.size)+' 格。');
     }finally{image.close();}
-  }catch(err){wbNote('导入图片失败。'+err.message);}finally{input.value='';}
+  }catch(err){wbNote('导入图片失败。'+experimentMessage(err,'请检查图片文件是否完整，并选择浏览器可以打开的图片。'));}finally{input.value='';}
 };
 $('wb-pic-export').onclick=()=>{
   const points=[...currentGrid().values()].filter(c=>c[1]===editY);
@@ -877,13 +882,13 @@ function resetBatchData(){
 function startBatch(){
   try{
     syncDraftCells();const base=checkSpec(draft),type=$('batch-type').value,metric=$('batch-metric').value;
-    const read=(id,lo,hi)=>{const n=$(id).valueAsNumber;if(!Number.isInteger(n)||n<lo||n>hi)throw Error('请检查数值范围。');return n;};
+    const read=(id,lo,hi)=>{const n=$(id).valueAsNumber;if(!Number.isInteger(n)||n<lo||n>hi)throw new ExperimentError('请检查数值范围。');return n;};
     const cfg={type,metric,limit:read('batch-limit',1,1000000),period:metric==='travel'?read('batch-period',1,4096):104,repeats:metric==='travel'?read('batch-repeats',2,100):8,radius:type==='offsets'?read('batch-radius',0,30):0,ink:Number($('batch-ink').value),actor:Number($('batch-actor').value),vars:[...variableCells.values()]};
-    if(type==='seeds'&&cfg.vars.length>16)throw Error('组合涂色最多支持 16 个变量格。');
+    if(type==='seeds'&&cfg.vars.length>16)throw new ExperimentError('组合涂色最多支持 16 个变量格。');
     const total=type==='offsets'?(2*cfg.radius+1)**2:2**cfg.vars.length;
     batchView={base,cfg,total,side:type==='offsets'?2*cfg.radius+1:Math.ceil(Math.sqrt(total)),results:new Array(total),count:0};batchChosen=0;$('batch-index').max=total-1;$('batch-index').value=0;
     $('batch-progress').textContent='已开始 · 0 / '+format(total);wbNote('图谱使用开始演算时的草稿，运行选中项可重现其结果。');continueBatch();
-  }catch(e){stopBatch('演算未开始 · '+e.message);}
+  }catch(e){stopBatch('演算未开始 · '+experimentMessage(e,'无法启动后台演算，请重新尝试。'));}
 }
 function continueBatch(){
   const {base,cfg,total,count}=batchView;
@@ -892,7 +897,7 @@ function continueBatch(){
     $('batch-progress').textContent=(e.data.done?'已完成 · ':'正在演算 · ')+format(batchView.count)+' / '+format(total);
     if(e.data.done)stopBatch();else if(!batchFrame)batchFrame=requestAnimationFrame(()=>{batchFrame=0;drawBatch();});
   };
-  worker.onerror=e=>{stopBatch('演算中断 · '+e.message);};
+  worker.onerror=()=>{stopBatch('后台演算中断，请重新运行。');};
   worker.postMessage({base,setup:compileSpec(base),cfg,total,start:count});
 }
 function drawBatch(){

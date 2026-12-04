@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const limit = (value, low, high) => Math.min(high, Math.max(low, value));
-const numberText = new Intl.NumberFormat('en-US');
+const numberText = new Intl.NumberFormat('zh-CN');
 const format = n => numberText.format(n);
 const halfFov = Math.tan(54 * Math.PI / 360);
 const CHUNK = 32, SHIFT = 5, MASK = CHUNK - 1;
@@ -56,7 +56,7 @@ presets.solo.marks.unshift([0,'空地起跑'],[4,'四步回到白格'],[5,'第�
 presets.seeds.description+=' 原片指出，这 65,536 种起点都能修出长路，更大范围的有限涂法仍是开放问题。';
 presets.triangle.description+=' 原始起点附有三个实算存档，可直接查看第 1,000 亿、3,000 亿和 1 万亿步，再往前或往后走。';
 presets.closing.plot.order='film';
-presets.closing.description='从四块白羊毛到第 267 步的 SUBSCRIBE。字形和可见笔画的出现时间取自原片。画外的第一个 S 参照第二个 S 补全，帧间鸡的位置由程序推算。你可以改字、涂掉笔画，或把拼好的图交给转向规则继续走。';
+presets.closing.description='从四块白羊毛开始，鸡在第 267 步拼出原片的「订阅」字样（SUBSCRIBE）。字形和可见笔画的出现时间取自原片。画外的第一个 S 参照第二个 S 补全，帧间鸡的位置由程序推算。你可以改字、涂掉笔画，或把拼好的图交给转向规则继续走。';
 presets.reverse.description='可以逐步倒放，也可以点「让鸡掉头拆路」。掉头会复制当前地面，把鸡放回刚离开的格子，面向来路。它随后用同样的两条规则向前走，逐格恢复地面。';
 presets.highway.description+=' 蓝鸡沿现成道路追赶时，推进速度约为独自修路的五倍。';
 presets.pairmap.description+=' 棋盘同色的 1,860 个起点均未拆净，异色起点约九成会拆净。';

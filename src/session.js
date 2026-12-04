@@ -25,7 +25,7 @@ function restoreNumbers(object,values,keys){
 }
 function packSetup(setup){
   if(!setup.spec)return setup;
-  // The compiled arrays point back into the editable specification.
+  // 编译后的数组引用可编辑方案中的数据。
   const {transitions,cells,birds,plot,...source}=setup;
   return source;
 }
@@ -63,7 +63,7 @@ function sessionState(){
     scroll:window.scrollY};
 }
 
-// Replace the previous large drawing for this tab and its playhead atomically.
+// 在同一个事务中更新此标签页的大画板和播放位置。
 function memoryDatabase(){
   if(!archiveConnection)archiveConnection=new Promise((resolve,reject)=>{
     const request=indexedDB.open(sessionKey,1);
@@ -114,7 +114,7 @@ function saveRegion(state){
   if(!tree||tree.tick<10000000||regionBusy)return;
   if(tree.savedTick===tree.tick||((playing||seekTarget!==null)&&now-(tree.savedTime??-Infinity)<12000))return;
   regionBusy=true;tree.savedTick=tree.tick;tree.savedTime=now;
-  // Only the reachable board is stored. Exit and rendering caches are rebuilt when needed.
+  // 只保存当前地面能用到的分区，出口和绘图缓存按需重建。
   memoryDatabase().then(db=>{
     const data=tree.archive();
     return new Promise((resolve,reject)=>{
@@ -150,7 +150,7 @@ function flushSession(){
     if(head===lastSessionText)return;
     lastSessionText=head;
     const inline='{"state":'+head+',"content":'+workspaceText+'}';
-    // Small sessions can be written synchronously even during pagehide.
+    // 小存档可以在页面关闭时同步写入。
     if(workspaceText.length<=160000&&putWebState(inline))return;
     if(archivedId===state.body&&putWebState(JSON.stringify({state})))return;
     const inlineSaved=archivedId!==state.body&&putWebState(inline);
@@ -160,7 +160,7 @@ function flushSession(){
       if(archivePending===state.body)archivePending=null;
       if(workspaceId!==state.body)return;
       archivedId=state.body;
-      // Keep the most recent playhead, including any movement during the write.
+      // 保留最新播放位置，也把写入期间走过的步数算进去。
       const latest=sessionState();
       if(!putWebState(JSON.stringify({state:latest}))&&JSON.stringify(latest)!==head){
         lastSessionText='';queueSessionSave();

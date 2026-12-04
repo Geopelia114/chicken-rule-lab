@@ -1,25 +1,25 @@
-# Chicken Rule Lab
+# 方块鸡实验场
 
-Watch a blocky chicken build a highway by following two rules. On grass it turns right and lays wool. On wool it turns left and clears the cell. Change the rules or add another chicken to see what happens. The lab also includes voxel worlds with flying bees.
+一只鸡踩到草地就右转并铺上羊毛，踩到羊毛就左转并擦去，然后向前走一格。只靠这两条规则，它就能修出一条长路。你可以改动规则、摆上第二只鸡，也可以让蜜蜂在立体方块之间飞行。
 
-## Play offline
+## 下载游玩
 
-Download **chicken-rule-lab-v1.0.zip**, extract it, and open **chicken-rule-lab.html** in Chrome or Edge. The interface is in Simplified Chinese. [Download v1.0](https://github.com/Geopelia114/chicken-rule-lab/releases/download/v1.0/chicken-rule-lab-v1.0.zip)
+下载并解压 **chicken-rule-lab-v1.0.zip**，用 Chrome 或 Edge 打开里面的 **chicken-rule-lab.html** 就能离线游玩。浏览器会在这台设备上记住进度。[下载 v1.0 离线包](https://github.com/Geopelia114/chicken-rule-lab/releases/download/v1.0/chicken-rule-lab-v1.0.zip)
 
-- Choose **单鸡长路** to watch the first highway form. Use **单步** to advance one step or **退一步** to go back.
-- Open **画图与改规则** to paint the starting board, edit turn and movement rules, place agents, and exchange experiments as JSON.
-- Try **十二色三角** and choose **3,000 亿步** under **远期全景** to see the triangle after 300 billion steps. You can zoom in, follow the chicken, and keep stepping. Custom rules calculate from their own starting board.
+- 选 **单鸡长路**，从头播放，看第一段长路怎样从一团乱纹里长出来。点 **单步** 或 **退一步**，可以逐格检查鸡的走法。
+- 打开 **画图与改规则**，给起始地面涂色，摆放鸡或蜜蜂，修改转向和步长。还可以把方案导出成 JSON 文件，发给朋友接着玩。
+- 选 **十二色三角**，在 **远期全景** 下点 **3,000 亿步**，就能查看那一步的三角形。放大可以看方块，点 **跟拍** 能找到鸡。改过的方案会从你设定的起点演算。
 
-The browser saves progress on this device. The optional **对照原片** panel opens a video and TTML or WebVTT captions you select locally. Select the files again after reopening the page.
+想和视频对照时，点 **对照原片**，选择本地视频，再按需要载入中文或英文字幕。支持 TTML 和 WebVTT 格式。重新打开网页后，需要重新选择媒体文件。
 
-## Run from source
+## 从源码运行
 
-Open **index.html** in the repository root. The HTML, CSS, and classic JavaScript files run directly from disk. Scene definitions live in **src/scenes.js**. The simulation engine is in **src/simulation.js**.
+打开仓库根目录的 **index.html** 即可运行。场景定义在 **src/scenes.js**，模拟规则和演算逻辑在 **src/simulation.js**。
 
-To reproduce the single-file release ZIP with Python 3, run this command from the repository root.
+要生成与发布版相同的离线包，在仓库根目录用 Python 3 运行下面的命令。生成的压缩包位于 **dist** 目录。
 
 ~~~sh
 python tools/package_release.py v1.0
 ~~~
 
-The numbered experiments follow Catica's video. [Watch the original on YouTube](https://www.youtube.com/watch?v=BAvGtkcJI24)
+各章实验按 Catica 视频中的出场顺序编排。[在 YouTube 上观看原片](https://www.youtube.com/watch?v=BAvGtkcJI24)

@@ -35,7 +35,7 @@ class Field {
     if(!c.used)this.dropChunk(c);
   }
 }
-// Cubes are sparse 8³ tiles. A border edit also changes which faces of the neighbouring tile are visible.
+// 方块按 8×8×8 的稀疏分块存储。改动边界上的方块时，也要更新相邻分块的可见面。
 class Volume {
   constructor(){this.tiles=new Map();this.used=0;this.last=null;}
   tile(x,y,z){return this.tiles.get(x+','+y+','+z);}
@@ -168,7 +168,7 @@ class Simulation {
     this.tick--;
     if(this.chart)return;
     const phase=this.period?this.tick%this.period:this.tick,log=this.historyBlock(phase,false),offset=(phase&8191)*this.birds.length;
-    // Undo in reverse order so even two writes to the same cell restore the exact previous board.
+    // 按写入的相反顺序撤销，多个个体改写同一格时也能还原上一步。
     for(let i=this.birds.length-1;i>=0;i--){
       const b=this.birds[i],prev=log[offset+i],old=prev&15;
       b.fromX=b.x;b.fromY=b.y;b.fromZ=b.z;b.fromDir=b.dir;b.state=prev>>4;
@@ -205,7 +205,7 @@ class Simulation {
   }
 }
 
-// Cold tiles share storage only after a full word-by-word equality check.
+// 近期未改动的分块先逐字比较，完全相同才共用存储。
 function freezeCells(store,c){
   const words=new Uint32Array(c.cells.buffer);let hash=2166136261;
   for(let i=0;i<words.length;i++)hash=Math.imul(hash^words[i],16777619);
@@ -233,7 +233,7 @@ class GrowthField extends Field{
   thaw(c){const cells=this.spare.pop()||new Uint8Array(1024);cells.set(c.cells);c.cells=cells;c.shape=null;this.watch(c);}
   dropChunk(c){this.hot.delete(c);super.dropChunk(c);}
 }
-// 32 x 32 x 32 tiles per region. Local integer keys keep long, thin worlds sparse.
+// 每个区域含 32×32×32 个分块。用区域内的整数位置作键，细长世界只需存储用到的分块。
 class GrowthVolume extends Volume{
   constructor(){
     super();this.tiles=new Set();this.groups=new Map();this.lastGroup=null;
@@ -308,7 +308,7 @@ function walkTables(world){
   });
 }
 
-// Co-located actors read each other's writes in their original order.
+// 位于同一格的个体按原有顺序行动，后行动的个体会读到前一个个体刚写入的颜色。
 function walkPlane(world,count,log,offset){
   const field=world.field,birds=world.birds,tables=world.walkRules,tiles=world.walkTiles;
   const end=world.tick+count;
@@ -335,7 +335,7 @@ function walkPlane(world,count,log,offset){
   }
 }
 
-// All reads and writes within an 8³ tile are resolved before its neighbours need fresh faces.
+// 先完成同一 8×8×8 分块的读写，再通知相邻分块更新可见面。
 function walkVolume(world,count,log,offset){
   const vol=world.volume,b=world.birds[0],rules=world.walkRules[0],end=world.tick+count;
   let x=b.x,y=b.y,z=b.z,orientation=(b.f<<3)|b.u,state=b.state;
@@ -370,13 +370,13 @@ function counterTick(n){
   for(let v=n;v;v=Math.floor(v/4294967296)){
     let word=v>>>0;while(word){word=(word&(word-1))>>>0;count++;}
   }
-  // Increment i costs four steps per carried bit plus four to set its first zero.
+  // 计数器每进一位要走四步，把遇到的第一个零改为一还要再走四步。
   return 8*n-4*count;
 }
 function seekCounter(world,target){
   let lo=0,hi=Math.floor(target/4)+1;
   while(lo+1<hi){const mid=Math.floor((lo+hi)/2);if(counterTick(mid)<=target)lo=mid;else hi=mid;}
-  if(lo&&counterTick(lo)===target)lo--; // Include the last real move for interpolation.
+  if(lo&&counterTick(lo)===target)lo--; // 保留最后一次实际移动，供画面插值。
   const ink=(world.setup.colours||palette)[1],f=new Field(),b=world.birds[0];
   let bit=0;for(let v=lo;v;v=Math.floor(v/2),bit++)if(v%2)for(let x=0;x<=1;x++){f.put(x,-bit,ink);f.put(x,bit+1,ink);}
   world.field=f;world.walkTiles=[];world.tick=counterTick(lo);world.checkForPeriod=false;
@@ -390,7 +390,7 @@ const traceKey=(x,y,z)=>x+','+y+','+z;
 const boardRead=(w,x,y,z)=>w.volume?w.volume.get(x,y,z):w.field.get(x,z);
 const poseRecord=b=>({x:b.x,y:b.y,z:b.z,dir:b.dir,state:b.state,colour:b.colour,f:b.f,u:b.u,r:b.r,turn:b.turn||0});
 
-// Sample against a sparse overlay. A failed candidate never changes the world we are checking.
+// 把试走产生的改动记在临时稀疏表里，这样检验失败时地面仍处于原状态。
 function sampleWalk(world,length){
   const b={...world.birds[0]},poses=[poseRecord(b)],edits=[],writes=new Map(),rules=world.walkRules[0];
   for(let t=0;t<length;t++){
@@ -425,8 +425,8 @@ function proveDrift(world,poses,edits,p,d){
     const line=[...cells.values()].sort((a,b)=>a.q-b.q);lines.set(key,line);
     for(let i=0;i<line.length;i++){
       const e=line[i],next=line[i+1],qEdge=Math.floor((edge-[e.x,e.y,e.z][axis])/d[axis]);
-      // On pass m the last earlier writer is the nearest cell ahead on this line.
-      // Before that writer can reach this site, every read must match the finite seed board.
+      // 第 m 轮开始时，此处最近一次写入来自这条线上前方最近的格子。
+      // 那次写入到达之前，每一次读取都必须与有限初始地面上的颜色相符。
       const gap=next?next.q-e.q:Infinity;
       if(next&&e.old!==next.ink)return null;
       if(e.old&&gap-1>qEdge&&gap>1)return null;
@@ -439,7 +439,7 @@ function proveDrift(world,poses,edits,p,d){
 }
 function discoverDrift(world){
   const max=1024,{poses,edits}=sampleWalk(world,2*max+64),a=poses[0];
-  // Z-values give the length of the equal input prefix at every candidate offset.
+  // 用 Z 数组求出每个候选偏移与序列开头相同的连续长度。
   const z=new Uint16Array(edits.length);let left=0,right=0;
   for(let i=1;i<edits.length;i++){
     let k=i<right?Math.min(right-i,z[i-left]):0;
@@ -450,7 +450,7 @@ function discoverDrift(world){
     const b=poses[p],d=[b.x-a.x,b.y-a.y,b.z-a.z];
     if(z[p]<Math.max(p,32)||(!d[0]&&!d[1]&&!d[2])||b.dir!==a.dir||b.state!==a.state||b.f!==a.f||b.u!==a.u)continue;
     const proof=proveDrift(world,poses,edits,p,d);if(proof)return proof;
-    // Multiples of a failed candidate can still have a different footprint.
+    // 某个周期验证失败后，其整数倍仍可能覆盖不同的一组格子。
   }
   return null;
 }
@@ -464,8 +464,8 @@ function extendBounds(b,x,y,z){
   b.left=Math.min(b.left,x);b.right=Math.max(b.right,x);b.low=Math.min(b.low,y);b.high=Math.max(b.high,y);b.top=Math.min(b.top,z);b.bottom=Math.max(b.bottom,z);
 }
 
-// A line stores disjoint intervals of identical material, including erasures of the seed.
-// Its length is an integer cell count. A billion copies take the same storage as one.
+// 沿直线用互不相交的区间记录相同材质，也记录初始方块被擦除的位置。
+// 区间长度按格计数。延伸十亿次时也只需存一组起点和长度。
 class DriftBoard{
   constructor(proof){
     this.proof=proof;this.spatial=!!proof.base.volume;this.core=proof.base.volume||proof.base.field;
@@ -522,7 +522,7 @@ class DriftBoard{
     this.tileCache.set(key,c);return c;
   }
 }
-// Clip integer repetitions to an axis-aligned box without expanding their coordinates.
+// 按平行于坐标轴的包围盒裁剪重复段，直接求出要显示的整数范围。
 function spanBox(x,y,z,d,length,x0,x1,y0,y1,z0,z1){
   let lo=0,hi=length-1;
   for(const [v,step,a,b] of [[x,d[0],x0,x1],[y,d[1],y0,y1],[z,d[2],z0,z1]]){
@@ -537,11 +537,11 @@ function isExpandingDiamond(s){
   if(s.kind!=='binary'||s.transitions||s.mask||s.cells?.length||s.seedPoints?.length||s.birds.length!==2)return false;
   return s.birds.every(([x,z,d,c,y=0,state=0],i)=>x===0&&z===i&&d===0&&c===i+1&&y===0&&state===0);
 }
-// At step 2k² for even k >= 2 the orange and blue edges below enclose the ring.
-// Across a straight edge each bird alternates a horizontal and a vertical move.
-// The eight pairs of directions in ringSides turn the corners and replace each
-// diagonal by its outside neighbour. After 8k+8 ticks these same five edge
-// intervals have k+2 in place of k and both headings are north again.
+// k 为不小于 2 的偶数时，走到第 2k² 步，下面的橙边和蓝边围成一圈。
+// 沿直边行进时，每只鸡交替横走和纵走。
+// ringSides 中的八对方向决定拐角的走法，并把每条对角边移到相邻的外侧。
+// 再走 8k+8 步后，这五段边仍可用同样的形式表示，
+// 此时把 k 换成 k+2，两只鸡都重新朝北。
 function ringSides(k){return [
   [k,3,0,1,2],[1,1,0,1,2],[k-1,1,0,3,2],[1,1,2,3,2],
   [k+1,1,2,3,0],[1,3,2,3,0],[k,3,2,1,0],[1,3,0,1,0]
@@ -643,8 +643,8 @@ class DiamondBoard{
   }
 }
 
-// Immutable square regions. A cached exit is valid only for the same contents,
-// entry cell, orientation and rule state. Outside cells cannot affect it before exit.
+// 正方形区域的内容固定。格子内容、入口、朝向和规则状态均相同时，
+// 才能复用已算过的出口。个体离开区域之前，外面的格子不会影响它的走法。
 class RegionWalk{
   constructor(world,importField=true){
     this.tables=world.walkRules[0];this.ids=0;this.intern=[];this.exits=[];this.uniform=[];this.rasters=new Map();this.micro=new Map();
@@ -794,7 +794,7 @@ class RegionWalk{
     const ids=new Map(),nodes=[];
     const encode=n=>{
       if(ids.has(n))return ids.get(n);
-      if(nodes.length>=65000)throw RangeError('Region snapshot size');
+      if(nodes.length>=65000)throw RangeError('分区存档超出了容量上限。');
       const i=nodes.length;ids.set(n,i);nodes.push(null);
       nodes[i]=n.ink>=0?n.ink:n.cells?n.cells:n.kids.map(encode);return i;
     };
@@ -891,8 +891,8 @@ class RegionWalk{
   }
 }
 
-// Each bookmark is an actual board from the original empty-ground triangle experiment.
-// Loading just before a landmark leaves a history on both sides of the displayed step.
+// 每个存档都是十二色三角从空地起跑后实际算出的地面。
+// 存档放在目标步数稍前的位置，定位后可以向前或向后单步查看。
 
 function useTriangleBookmark(world,target){
   if(world.setup!==presets.triangle||target<triangleBookmarks[0].tick)return;
@@ -905,12 +905,12 @@ function useTriangleBookmark(world,target){
   world.useRegionArchive(data);
 }
 
-// Even a custom stride of 64 from the largest editable coordinate stays an exact JS integer.
+// 从可编辑范围的最远坐标出发，即使自定义步长取 64，坐标也始终是精确整数。
 const maxSimulationTick=Math.floor((Number.MAX_SAFE_INTEGER-8000000)/64);
 const playbackHistoryBytes=32*1024*1024;
 
-// In a colour cycle the material after a move identifies the previous one.
-// The same holds for a single wool colour on a binary board.
+// 按固定顺序循环换色时，当前材质可以唯一确定上一步的材质。
+// 只有一种羊毛颜色的双色地面也满足这个条件。
 function invertMaterials(world){
   const s=world.setup;
   if(s.transitions||s.plot)return null;
@@ -1010,7 +1010,7 @@ class PlaybackSimulation extends Simulation{
     if(this.tree&&target<this.tree.first.tick)this.reset();
     if(this.tree){
       const tree=this.tree;tree.to(target,deadline,this);
-      // For irregular, compact boards plain array stepping can be much quicker than indexing exits.
+      // 图案紧凑又不规则时，用数组逐步演算往往比索引分区出口更快。
       if(tree.computeMs>180&&tree.computeMs<1200&&tree.used<3000000&&this.tick-tree.first.tick<tree.computeMs*11000&&target-this.tick>10000000&&tree.blockCount()<4096){
         this.field=tree.unpack();this.tree=null;this.history=[];this.historyStart=this.recordMoves?this.tick:0;
         this.walkTiles=[];this.checkForPeriod=false;this.treeRetry=Math.max(150000000,this.tick*8);
@@ -1031,7 +1031,7 @@ class PlaybackSimulation extends Simulation{
     const batch=Math.max(1,Math.floor(2048/this.birds.length));
     do{
       if(this.period){
-        // A proved return to the same board and all agent states is exact in either direction.
+        // 确认地面和所有个体状态都已完整复原后，正放和倒放都可以按整周期跳转。
         this.tick+=Math.trunc((target-this.tick)/this.period)*this.period;
       }
       const gap=target-this.tick;
