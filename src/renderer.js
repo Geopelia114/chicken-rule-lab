@@ -12,7 +12,7 @@ function grain(x,z,seed) {
   h=Math.imul(h^(h>>>13),1274126177);
   return ((h^(h>>>16))>>>0)/4294967296;
 }
-// 地面纹理每八格重复一次。远景取相邻纹理像素的平均色。
+// Eight blocks of hand-pixelled scale per repeat. Average neighbouring texels for the distant ground.
 function makeMaterials() {
   const side=128, levels=[];
   let pixels=new Uint32Array(materialRGB.length*side*side);
@@ -119,7 +119,7 @@ function project(cam,x,y,z) {
   const f=cam.f/Math.max(.035,depth);
   return {x:width/2+(vx*cam.cy-vz*cam.sy)*f, y:height/2-(vy*cam.cp-along*cam.sp)*f, depth};
 }
-// 逐条扫描线反投影到无限延伸的地面，越过边界时也沿用实际坐标。
+// Inverse-project one scanline at a time. The terrain is an unbounded plane; there is no wraparound board.
 function drawTerrain(cam) {
   const w=terrainCanvas.width,h=terrainCanvas.height,f=h/(2*halfFov);
   const horizon=h/2-f*cam.sp/cam.cp, skyHeight=Math.max(1,horizon);
@@ -154,7 +154,7 @@ function drawTerrain(cam) {
       if(distant) {
         terrainPixels[offset+x]=coarse ? coarse[((bz&MASK)>>2)*8+((bx&MASK)>>2)] : flat[0];
       } else if(cells && samples>1) {
-        // 地平线附近的一个像素覆盖狭长的地面，沿其长轴取样。
+        // A pixel near the horizon covers a long strip of ground. Sample along that strip.
         const pattern=((Math.floor(gz*ts)&tm)<<shift)+(Math.floor(gx*ts)&tm);
         const slope=-forward*cam.cp/t;
         const ux=((gx-cam.x)*slope+lateral*cam.sy*cam.sp)/samples;
@@ -379,7 +379,11 @@ const alphabet={
   '7':['11111','00001','00010','00100','01000','01000','01000'],
   '8':['01110','10001','10001','01110','10001','10001','01110'],
   '9':['01110','10001','10001','01111','00001','00001','01110'],
-  ',':['0','0','0','0','0','1','1','1']
+  ',':['0','0','0','0','0','1','1','1'],
+  's':['0000','0111','1000','0110','0001','1110'],
+  't':['0100','1110','0100','0100','0100','0011'],
+  'e':['0000','0110','1001','1111','1000','0111'],
+  'p':['0000','1110','1001','1110','1000','1000','1000']
 };
 let hudKey='';
 function updateHUD() {
@@ -387,9 +391,9 @@ function updateHUD() {
   const key=str+'/'+u+'/'+dpr;
   if(key===hudKey) return;
   hudKey=key;
-  const digitsWidth=[...str].reduce((sum,c)=>sum+(alphabet[c][0].length+1)*u,0);
-  const unitSize=Math.max(14,Math.round(u*3.2)), unitTop=Math.ceil(u*8.8);
-  const hud=$('hud'), w=Math.max(digitsWidth,unitSize)+u, h=unitTop+unitSize+u;
+  const glyphWidth=(word,size)=>[...word].reduce((sum,c)=>sum+(alphabet[c][0].length+1)*size,0);
+  const sub=Math.max(2,Math.round(u*.49)), word=sim.tick===1?'step':'steps';
+  const hud=$('hud'), w=Math.max(glyphWidth(str,u),glyphWidth(word,sub))+u, h=u*9+sub*8+4;
   hud.width=Math.ceil(w*dpr); hud.height=Math.ceil(h*dpr); hud.style.width=w+'px'; hud.style.height=h+'px';
   const g=hud.getContext('2d'); g.scale(dpr,dpr);
   function lettering(text,x,y,size) {
@@ -406,11 +410,7 @@ function updateHUD() {
     g.fillStyle='#fffef1'; for(const [xx,yy] of bits) g.fillRect(xx,yy,size,size);
   }
   lettering(str,Math.ceil(u/2),Math.ceil(u/2),u);
-  g.font='bold '+unitSize+'px "Microsoft YaHei", "PingFang SC", sans-serif';
-  g.textBaseline='middle';g.lineJoin='round';g.lineWidth=Math.max(2,unitSize*.15);
-  g.strokeStyle='#172019';g.fillStyle='#fffef1';
-  const unitX=Math.ceil(u/2),unitY=unitTop+unitSize/2;
-  g.strokeText('步',unitX,unitY);g.fillText('步',unitX,unitY);
+  lettering(word,Math.ceil(u/2)+1,u*8.8,sub);
   $('readout').textContent='第 '+str+' 步';
 }
 function brandMark() {
@@ -639,7 +639,7 @@ function volumeCamera(p,delta,b){
   camera.distance+=(distance*camera.zoom-camera.distance)*k;camera.snap=false;
   return {x:camera.tx+sy*cp*camera.distance,y:camera.ty+sp*camera.distance,z:camera.tz+cy*cp*camera.distance,sy,cy,sp,cp,f:height/(2*halfFov)};
 }
-// 用包围分块或地面阴影的球体判断它是否可能进入视野。
+// A sphere enclosing the tile (or its floor shadow) gives a conservative frustum test.
 function tileDepth(cam,x,y,z,radius){
   const vx=x-cam.x,vy=y-cam.y,vz=z-cam.z,along=vx*cam.sy+vz*cam.cy;
   const depth=-along*cam.cp-vy*cam.sp,far=depth+radius;
@@ -674,7 +674,7 @@ function paintVolumeMeshes(poses,vol,cam,ground,bounds){
     g.uniform3f(pipeline.up,-cam.sy*cam.sp,cam.cp,-cam.cy*cam.sp);
     g.uniform3f(pipeline.forward,-cam.sy*cam.cp,-cam.sp,-cam.cy*cam.cp);g.uniform2f(pipeline.focal,height/width/halfFov,1/halfFov);
     g.uniform1f(pipeline.pixelFocal,cam.f*dpr);
-    // 整条轨迹距离镜头数百万格时，仍要为它保留足够的深度精度。
+    // Keep a useful depth range even when the entire trail is millions of blocks away.
     const nearX=cam.sy>=0?bounds.right+1:bounds.left,nearZ=cam.cy>=0?bounds.bottom+1:bounds.top;
     const closest=-(nearX-cam.x)*cam.sy*cam.cp-(bounds.high+1-cam.y)*cam.sp-(nearZ-cam.z)*cam.cy*cam.cp;
     g.uniform1f(pipeline.nearPlane,Math.max(.06,closest/65536));
@@ -790,7 +790,7 @@ function localRoadVolume(board,ox,oy,oz){
   for(const e of board.tail.values())if(Math.max(Math.abs(e.x-ox),Math.abs(e.y-oy),Math.abs(e.z-oz))<=r)insert(e.x,e.y,e.z);
   board.patch={tick:sim.tick,ox,oy,oz,vol};return vol;
 }
-// 先在镜头坐标中裁剪参数直线，再做投影。两个端点可能相距数十亿格。
+// Clip a parametric line in camera space before projecting. The endpoints may be billions of cells apart.
 function visibleRoadLine(cam,s,d){
   const x=s.x+.5-cam.x,y=s.y+.5-cam.y,z=s.z+.5-cam.z;
   const along=x*cam.sy+z*cam.cy,delta=d[0]*cam.sy+d[2]*cam.cy;
@@ -830,7 +830,7 @@ function drawRoadVolume(poses,delta){
     brush.beginPath();brush.moveTo(l.a.x,l.a.y);brush.lineTo(l.b.x,l.b.y);brush.stroke();
   }
   if(camera.distance>180&&view!=='follow')return;
-  // 近景顶点以镜头附近为原点，即使走到万亿步，仍能分辨一个方块内部的细节。
+  // All GPU vertices in the close-up have a nearby origin, preserving sub-block details at trillion-step coordinates.
   const ox=Math.floor(camera.tx/8)*8,oy=Math.floor(camera.ty/8)*8,oz=Math.floor(camera.tz/8)*8;
   const vol=localRoadVolume(board,ox,oy,oz),localCam={...cam,x:cam.x-ox,y:cam.y-oy,z:cam.z-oz};
   const local=poses.map(p=>({...p,x:p.x-ox,y:p.y-oy,z:p.z-oz})).filter(p=>Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))<256);

@@ -115,7 +115,7 @@ function makePairRun(){
   });
   if(existing){chooseScene(existing,true);return;}
   const marks=n>2?[[n/4,'迎面相遇'],[n/2,'草地复原'],[n,'完整周期']]:[[1245,'早期轨迹'],[12632,'成形'],[50000,'后续轨迹']];
-  // 少数短周期在走到一半之前也会清空地面。
+  // In a few short cycles the ground is also empty before the halfway point.
   presets.maprun={...presets.highway,id:'maprun',chapter:5,time:'7:49',title:'图谱所选起点',birds:twin(x,z),
     description:'蓝鸡起点为 ('+x+', '+z+')，与橙鸡同向朝北。本次枚举观测到的结局是'+pairKind(n)+'。',
     marks,bookmark:marks[0][0],label:marks[0][1],presentation:'overhead'};
@@ -404,7 +404,7 @@ function frame(now){
     if(n){
       const target=limit(sim.tick+playSign*n,0,demoEnd??sim.lastTick);
       if(target<sim.historyStart){
-        // 从同一起点分批重算已过期的撤销记录，每批算完把控制权交还给浏览器。
+        // Reconstruct expired undo blocks from the same seed, yielding between slices.
         sim.reset();seekFrom=0;seekTarget=target;clearRateSample();camera.snap=true;
       }
       sim.advanceToward(target,deadline);

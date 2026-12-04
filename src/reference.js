@@ -21,7 +21,6 @@ function refreshFilm() {
   const scene = filmSceneAt(t), lang = $('film-lang').value;
   $('film-scenes').value = scene;
   $('film-subtitle').disabled = lang === 'off';
-  $('film-choose-subtitle').disabled = lang === 'off';
   const wrap = $('film-captions');
   wrap.replaceChildren();
   const active = (captions[lang] || []).filter(cue => cue[0] <= t && t < cue[1]).slice(-2);
@@ -79,7 +78,7 @@ function readSubtitles(source) {
     }
   } else {
     const xml = new DOMParser().parseFromString(text, 'application/xml');
-    if (xml.querySelector('parsererror') || xml.documentElement.localName !== 'tt') throw Error('字幕文件的结构无效。');
+    if (xml.querySelector('parsererror') || xml.documentElement.localName !== 'tt') throw Error('TTML');
     const ticks = Number(xml.documentElement.getAttributeNS('http://www.w3.org/ns/ttml#parameter', 'tickRate')) || 1;
     cues = Array.from(xml.getElementsByTagNameNS('*', 'p'), p => {
       const start = subtitleTime(p.getAttribute('begin'), ticks);
@@ -95,8 +94,6 @@ function readSubtitles(source) {
 for (const id of filmScenes) $('film-scenes').add(new Option(presets[id].time + '　' + presets[id].title, id));
 $('film-open').onclick = showFilm;
 $('film-close').onclick = () => film.close();
-$('film-choose-video').onclick = () => $('film-file').click();
-$('film-choose-subtitle').onclick = () => $('film-subtitle').click();
 film.addEventListener('close', () => {
   player.pause();
   if (filmReturnPlay) { filmReturnPlay = false; togglePlay(); }
@@ -109,7 +106,7 @@ $('film-file').onchange = event => {
   filmUrl = URL.createObjectURL(file);
   player.src = filmUrl;
   $('film-screen').hidden = false;
-  $('film-file-status').textContent = '已选择视频「' + file.name + '」。';
+  $('film-file-status').textContent = '';
   if (previous) URL.revokeObjectURL(previous);
   player.load();
 };
@@ -120,9 +117,9 @@ $('film-subtitle').onchange = async event => {
   try {
     const cues = readSubtitles(await file.text());
     if (selectedSubtitles[lang] !== file) return;
-    if (!cues.length) throw Error('没有找到带时间码的字幕。');
+    if (!cues.length) throw Error('empty');
     captions[lang] = cues;
-    $('film-file-status').textContent = '已载入 ' + cues.length + ' 条' + (lang === 'zh' ? '中文' : '英文') + '字幕。';
+    $('film-file-status').textContent = (lang === 'zh' ? '中文' : 'English') + ' · ' + cues.length + ' 条字幕';
     refreshFilm();
   } catch {
     if (selectedSubtitles[lang] !== file) return;
