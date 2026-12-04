@@ -1,0 +1,6 @@
+/dist/
+__pycache__/
+*.mp4
+*.mkv
+*.ttml
+*.vtt

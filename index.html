@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151a18">
+<title>Chicken Rule Lab</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="app">
+  <header class="topbar">
+    <div class="brand"><canvas id="logo" width="24" height="24" aria-hidden="true"></canvas><h1 lang="en">Chicken Rule Lab</h1></div>
+    <label class="scene-select"><span class="field-name">实验</span><span class="select-wrap"><select id="scene" aria-label="选择实验"><option value="highway">双鸡追路</option></select></span></label>
+    <div class="top-actions"><button class="soft" id="workbench-open" title="画图与改规则" aria-label="画图与改规则"><span class="pencil-icon" aria-hidden="true">✎</span><span class="btn-label">画图与改规则</span></button><button class="soft" id="rules" aria-label="规则与起点" title="规则与起点"><span data-icon="book"></span><span class="btn-label">规则与起点</span></button><button class="icon-button" id="fullscreen" aria-label="进入全屏" title="进入全屏"><span data-icon="expand"></span></button></div>
+  </header>
+  <nav id="chapter-tabs" class="chapter-tabs" aria-label="视频章节"></nav>
+  <section class="stage" aria-label="方块实验场景">
+    <canvas id="world" tabindex="0" aria-label="方块鸡草地模拟。空格播放或暂停，右方向键单步，V 切换视角。">请使用支持 Canvas 的浏览器打开此模拟器。</canvas>
+    <canvas id="hud" aria-hidden="true"></canvas><span class="sr-only" id="readout"></span>
+    <strong class="chart-hud" id="chart-hud" hidden></strong>
+    <div id="view-group" class="view-switch" role="group" aria-label="镜头视角"><button class="view-button" id="follow" aria-pressed="true"><span data-icon="camera"></span>跟拍</button><button class="view-button" id="overhead" aria-pressed="false"><span data-icon="map"></span><span id="view-volume">俯瞰</span></button></div>
+    <div class="stage-status" id="stage-status"><span class="light"></span><span id="state-label">已暂停</span><span id="live-info"></span><span id="actual-rate" hidden></span></div>
+    <div class="zoom-group"><button class="glass-button" id="zoom-out" aria-label="缩小" title="缩小"><span data-icon="minus"></span></button><button class="glass-button" id="zoom-in" aria-label="放大" title="放大"><span data-icon="plus"></span></button><span class="glass-divider"></span><button class="glass-button" id="home-view" aria-label="镜头归位" title="镜头归位"><span data-icon="focus"></span></button></div>
+  </section>
+  <section class="control-desk" aria-label="模拟控制">
+    <div class="transport">
+      <div class="group"><button class="main-button" id="play" title="播放或暂停（空格）"><span id="play-icon" data-icon="play"></span><span id="play-label">播放</span></button><button class="soft" id="step" title="前进一步（→）"><span data-icon="step"></span>单步</button><button class="soft" id="restart" title="回到第 0 步"><span data-icon="restart"></span>从头</button>
+        <button type="button" class="soft" id="scene-reset" disabled>复位</button>
+        <div class="playback-speed" role="group" aria-label="播放速度"><label class="speed-select"><span class="field-name">速度</span><span class="select-wrap"><select id="speed" aria-label="速度预设"><option value="1">1 步/秒</option><option value="8" selected>8 步/秒</option><option value="40">40 步/秒</option><option value="240">240 步/秒</option><option value="1200">1,200 步/秒</option><option value="4800">4,800 步/秒</option><option value="30000">30,000 步/秒</option><option value="120000">120,000 步/秒</option><option value="1200000">120 万步/秒</option><option value="custom" disabled hidden>自定义</option></select></span></label>
+          <input id="speed-slider" type="range" min="0" max="1" step="any" aria-label="滑动调整每秒步数" title="拖动调速，方向键每次调整 1 步/秒">
+          <label class="speed-exact"><input id="speed-number" type="number" min="1" max="2147483647" step="1" inputmode="numeric" aria-label="每秒步数" title="目标速度，最高 2,147,483,647 步/秒"><span>步/秒</span></label>
+        </div>
+      </div>
+      <div class="landmark-wrap"><button class="soft utility" id="back-step" title="后退一步（←）">退一步</button><button class="soft utility" id="reverse-play" title="切换正放与倒放" aria-pressed="false">换向播放</button><button class="marker" id="landmark"><span data-icon="bookmark"></span><span id="landmark-label">截图时刻</span><span class="value" id="landmark-step">11,908</span></button></div>
+    </div>
+    <div class="timeline"><label for="timeline" id="timeline-label">时间轴</label><input type="range" id="timeline" min="0" max="16000" step="1" value="11908" aria-label="定位模拟步数"><span class="end-count" id="end-count">16,000 步</span>
+      <form id="jump-form" class="jump-form"><input type="number" id="jump-number" min="0" max="140737488230327" step="1" required aria-label="跳到指定步数"><button class="chip" type="submit">跳转</button></form></div>
+    <div class="long-jumps" id="long-jumps" role="group" aria-label="跳到远期步数并查看全景"><span>远期全景</span><button class="chip" data-tick="10000000">1,000 万步</button><button class="chip" data-tick="30000000">3,000 万步</button><button class="chip" data-tick="50000000">5,000 万步</button><button class="chip" data-tick="100000000000">1,000 亿步</button><button class="chip" data-tick="300000000000">3,000 亿步</button><button class="chip" data-tick="1000000000000">1 万亿步</button></div>
+    <div class="desk-detail"><div><div class="panel-title"><span id="chapter-time" class="time-tag"></span><h2 id="scene-title">双鸡追路</h2><button class="chip" id="film-open">对照原片</button><button class="chip" id="studio-shortcut">打开画板</button><button class="chip" id="turnaround" hidden>让鸡掉头拆路</button><button id="source-map" class="chip" hidden>查看起点图谱</button><button id="highlight-cycle" class="chip" aria-pressed="true" hidden>标出首个周期</button></div><p id="scene-description" class="scene-description"></p></div>
+      <div class="pills" id="milestones" aria-label="关键时刻"></div></div>
+    <div class="chart-tools" id="loop-tools" hidden><div class="tool-col"><div class="tool-row">
+      <button class="main-button" id="loop-demo">快速跑完一轮</button><button class="soft" id="loop-mirror">切换对称起点</button><span class="small-note">30,000 步/秒，跑到 318,376 步自动暂停。</span></div>
+      <div class="tool-row"><span class="tool-value" id="loop-check"></span><span class="small-note" id="loop-poses"></span></div></div></div>
+    <div class="chart-tools" id="seed-tools" hidden><div class="seed-grid" id="seed-grid" role="group" aria-label="编辑四乘四初始地面"></div><div class="tool-col">
+      <div class="tool-row"><label>涂法编号 <input id="seed-number" type="number" min="0" max="65535" step="1" value="0"></label><span class="tool-value" id="seed-detail"></span></div>
+      <div class="tool-row"><button class="main-button" id="run-seed">运行这块地</button><button class="soft" id="slowest">选最慢涂法</button><button class="soft" id="empty-seed">清空涂色</button><span class="small-note">点击小方格切换羊毛，三角标出鸡的起点和朝向。</span></div></div></div>
+    <div class="chart-tools" id="map-tools" hidden><div class="tool-col"><div class="tool-row">
+      <label>范围 <select id="map-range"><option value="30">原片 ±30 格</option><option value="40">扩展 ±40 格</option></select></label>
+      <label>向东 <input id="map-x" class="short" type="number" min="-30" max="30" step="1"></label><label>向南 <input id="map-z" class="short" type="number" min="-30" max="30" step="1"></label>
+      <span class="tool-value" id="pair-detail"></span></div><div class="tool-row"><button class="main-button" id="run-pair">运行这组起点</button><button class="soft" id="map-long-loop">定位 318,376 步</button><button class="soft" id="map-record">定位千格长路</button>
+      <label class="check"><input id="parity" type="checkbox">标红棋盘同色格</label></div><p class="small-note" id="pair-summary"></p></div></div>
+    <nav class="scene-tabs" id="scene-tabs" aria-label="本章实验"></nav>
+  </section>
+  <footer class="footer"><span id="memory-note" role="status" hidden>浏览器未能保存本次进度。</span><div class="legend" id="legend"></div><span class="help-desktop" id="view-help">拖动旋转 · 滚轮缩放 · 空格播放</span><span class="help-touch" id="touch-help">单指旋转 · 双指缩放</span></footer>
+  <span class="sr-only" id="announcement" role="status" aria-live="polite"></span>
+  <dialog id="settings" aria-labelledby="dialog-title">
+    <div class="dialog-head"><h2 id="dialog-title">规则与起点</h2><button class="dialog-close" id="close-dialog" aria-label="关闭"><span data-icon="close"></span></button></div>
+    <div id="rule-content"></div>
+    <form id="rule-edit" class="config" hidden><h3>试改转向规则</h3><p class="dialog-note" id="rule-guide"></p><label>转向序列 <input type="text" id="rule-word" autocomplete="off" maxlength="12" required></label><div class="dialog-foot"><button class="main-button" type="submit">运行新规则</button></div></form>
+    <form id="custom" class="config"><h3>第二只鸡的起点</h3>
+      <div class="offsets"><label>向东偏移（格）<input id="offset-x" type="number" min="-128" max="128" step="1" value="18" required></label><label>向南偏移（格）<input id="offset-z" type="number" min="-128" max="128" step="1" value="3" required></label><label>初始朝向<select id="direction"><option value="0">北</option><option value="1">东</option><option value="2">南</option><option value="3">西</option></select></label></div>
+      <p class="dialog-note">第一只鸡从原点朝北出发。负数表示向西或向北偏移。同格起步时，橙鸡先翻格，蓝鸡随后。</p>
+      <div class="dialog-foot"><button type="button" class="soft" id="cancel-dialog">返回场景</button><button type="submit" class="main-button">应用并回到起点</button></div>
+    </form>
+  </dialog>
+<dialog id="studio" aria-labelledby="studio-title">
+  <header class="studio-head"><div><div class="overline" id="wb-origin"></div><h2 id="studio-title">实验工作台</h2></div><div class="studio-head-actions"><button class="soft" id="wb-save">保存方案</button><button class="main-button" id="wb-run">从草稿运行</button><button class="dialog-close" id="wb-close" aria-label="收起工作台">✕</button></div></header>
+  <nav class="studio-tabs" id="wb-tabs" aria-label="工作台工具">
+    <button data-panel="board">画板</button><button data-panel="rules">规则</button><button data-panel="agents">鸡与蜜蜂</button><button data-panel="batch">批量比较</button><button data-panel="library">我的方案</button>
+  </nav>
+  <section class="wb-panel" id="wb-board">
+    <div class="board-layout"><div class="drawing-area">
+      <div class="board-caption"><b id="wb-board-title">初始地面</b><div class="board-origins"><button class="chip" id="wb-origin-start">编辑起点</button><button class="chip" id="wb-snapshot">取当前画面</button></div><span id="wb-coord">X 0　Z 0</span></div>
+      <canvas id="paint-grid" tabindex="0" aria-label="可编辑方格图。选择工具后拖动画笔，方向键移动光标，空格使用工具。"></canvas>
+      <div class="board-bar"><div><button class="chip" id="wb-minus" aria-label="缩小画板">−</button><button class="chip" id="wb-plus" aria-label="放大画板">＋</button><button class="chip" id="wb-fit">全图</button></div><span id="wb-grid-count"></span><div><button class="chip" id="wb-undo">撤销</button><button class="chip" id="wb-redo">重做</button></div></div>
+    </div><aside class="brush-box">
+      <div class="wb-block"><h3>图层</h3><select id="wb-layer" aria-label="编辑图层"><option value="cells">初始方块</option><option value="target">拼字目标</option></select><div class="layer-y" id="wb-height-box"><button class="chip" id="wb-down" aria-label="下一层">−</button><label>高度 Y <input type="number" id="wb-height" step="1" value="0"></label><button class="chip" id="wb-up" aria-label="上一层">＋</button></div></div>
+      <div class="wb-block"><h3>画图工具</h3><div class="brush-tools" id="wb-brushes"></div></div>
+      <div class="wb-block"><h3>选用颜色</h3><div class="wb-colors" id="wb-colors"></div><div class="inline-controls"><label class="color-well"><input type="color" id="wb-hex">改色</label><button class="chip" id="wb-add-color">＋ 颜色</button></div></div>
+      <div class="wb-block"><h3>构图</h3><div class="brush-tools"><button class="chip" id="wb-r90">旋转 90°</button><button class="chip" id="wb-mirror">左右翻转</button><button class="chip" id="wb-clear">清空本层</button></div></div>
+    </aside></div>
+    <div id="wb-plot-controls" class="wb-card" hidden><h3>拼字目标</h3><div class="wb-form-row"><label>文字<input id="wb-text" maxlength="64"></label><label>左边 X<input id="wb-text-x" type="number"></label><label>上边 Z<input id="wb-text-z" type="number"></label><button class="soft" id="wb-make-text">用文字重画</button><label>路径顺序<select id="wb-order"><option value="nearest">邻近笔画</option><option value="columns">按列扫描</option><option value="rows">按行扫描</option></select></label><label>绘制步数<input id="wb-pace" type="number" min="1" max="200000"></label></div><p class="wb-note">目标图上可以直接加笔、擦除或换色。文字支持中文、字母和数字。</p></div>
+    <details class="wb-card image-tools"><summary>把图片铺成方块 · 导出像素图</summary><div class="wb-form-row"><label>导入宽度（格）<input type="number" id="wb-pic-size" min="1" max="512" value="48"></label><label>左上 X<input type="number" id="wb-pic-x" value="0"></label><label>左上 Z<input type="number" id="wb-pic-z" value="0"></label><button class="soft" id="wb-pic-import">选择图片</button><input type="file" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" id="wb-pic-file" hidden><button class="chip" id="wb-pic-export">导出本层 PNG</button></div><p class="wb-note">每个像素铺一格，匹配画板上的近似颜色，透明部分保留原地面。导出时空白格透明。</p></details>
+  </section>
+  <section class="wb-panel wb-scroll" id="wb-rules" hidden><div class="wb-heading"><div><h3>读到这个颜色时</h3><p class="wb-note">每行依次决定转向、脚下留下的颜色、下次使用的表以及移动格数。</p></div><button class="soft" id="wb-add-state">＋ 规则表</button></div>
+    <div class="wb-card" id="wb-plot-rule" hidden><p>拼字由目标像素和笔画顺序控制。切换到格子规则后，鸡会从你选的图继续演化。</p><button class="soft" id="wb-convert">用拼好的图运行格子规则</button></div>
+    <div class="wb-form-row"><label>正在编辑<select id="wb-state"></select></label><label>表名<input id="wb-state-name" maxlength="24"></label><button class="chip" id="wb-remove-state">移除这张表</button></div><div class="rules-scroll"><table class="wb-table"><thead><tr><th>读到</th><th>转向</th><th>写入</th><th>下一张表</th><th>步幅</th></tr></thead><tbody id="wb-rows"></tbody></table></div>
+  </section>
+  <section class="wb-panel wb-scroll" id="wb-agents" hidden><div class="wb-heading"><div><h3 id="wb-agent-title">个体起点</h3><p class="wb-note">按列表顺序行动。同一格内，后行动的个体读到前一个写入的颜色。</p></div><button class="soft" id="wb-add-agent">＋ 添加个体</button></div><div id="wb-agent-list"></div></section>
+  <section class="wb-panel wb-scroll" id="wb-batch" hidden><div class="wb-heading"><div><h3>保持规则，改变起点</h3><p class="wb-note">用当前草稿逐组演算。点结果格可以重跑同一组。</p></div></div>
+    <div class="wb-form-row"><label>比较方式<select id="batch-type"><option value="seeds">组合涂色</option><option value="offsets">移动一个个体</option></select></label><label id="batch-actor-wrap">移动个体<select id="batch-actor"></select></label><label id="batch-radius-wrap">偏移半径<input id="batch-radius" type="number" value="3" min="0" max="30"></label><label id="batch-ink-wrap">组合用色<select id="batch-ink"></select></label><label>每组最多走<input id="batch-limit" type="number" min="1" max="1000000" value="1000"></label></div>
+    <div class="wb-form-row"><label>观察内容<select id="batch-metric"><option value="return">完整复原与有色格数</option><option value="travel">平移重复的行走轨迹</option></select></label><label id="batch-period-wrap">比较周期（步）<input id="batch-period" type="number" min="1" max="4096" value="104"></label><label id="batch-repeats-wrap">连续验证轮数<input id="batch-repeats" type="number" min="2" max="100" value="8"></label><button class="soft" id="batch-pick">在画板圈选变量格</button><button class="chip" id="batch-4x4">选原片 4×4</button><span class="wb-note" id="batch-config"></span></div>
+    <div class="wb-form-row"><button class="main-button" id="batch-start">演算这张图谱</button><button class="soft" id="batch-stop" disabled>停止演算</button><span id="batch-progress" role="status"></span></div>
+    <div class="batch-chart"><canvas id="batch-grid" aria-label="点击自定义图谱的结果格"></canvas><div><p class="wb-note" id="batch-legend">金色表示精确复原。绿色深浅表示到步数上限时仍有多少个有色格。</p><label>结果编号 <input id="batch-index" type="number" min="0" value="0"></label><p id="batch-detail"></p><button class="soft" id="batch-replay" disabled>运行选中的一组</button></div></div>
+  </section>
+  <section class="wb-panel wb-scroll" id="wb-library" hidden><div class="wb-heading"><div><h3>我的方案</h3><p class="wb-note">保存地面、目标图、颜色、个体与完整规则。JSON 文件可以带到另一台电脑。</p></div></div><div class="wb-form-row"><label>方案名称<input id="wb-name" maxlength="72"></label><button class="soft" id="wb-export">导出 JSON</button><button class="soft" id="wb-import">导入 JSON</button><input id="wb-file" type="file" accept=".json,application/json" hidden></div><div id="wb-library-list"></div></section>
+  <footer class="wb-footer"><span id="wb-note" role="status"></span><span id="wb-base"></span></footer>
+</dialog>
+<dialog id="film-dialog" aria-labelledby="film-title"><header class="studio-head"><div><div class="overline">CATICA · 09:05</div><h2 id="film-title">对照原片</h2></div><button class="dialog-close" id="film-close" aria-label="关闭原片">✕</button></header>
+  <div class="film-files">
+    <label>选择本地视频<input id="film-file" type="file" accept="video/*,.mkv"></label>
+    <label>载入当前语言的字幕<input id="film-subtitle" type="file" accept=".ttml,.xml,.vtt"></label>
+    <span id="film-file-status" class="wb-note" role="status"></span>
+  </div>
+  <div id="film-screen" class="film-screen" hidden><video id="film-player" controls playsinline preload="none"></video><div id="film-captions" aria-live="off"></div></div><div class="film-controls"><label>章节<select id="film-scenes"></select></label><label>字幕<select id="film-lang"><option value="zh">中文</option><option value="en">English</option><option value="off">关</option></select></label><button class="main-button" id="film-to-scene">打开此处实验</button></div><p class="wb-note" id="film-note"></p></dialog>
+
+
+</main>
+<script src="src/simulation-data.js"></script>
+<script src="src/scenes.js"></script>
+<script src="src/simulation.js"></script>
+<script src="src/renderer.js"></script>
+<script src="src/playback.js"></script>
+<script src="src/workbench.js"></script>
+<script src="src/reference.js"></script>
+<script src="src/session.js"></script>
+</body>
+</html>
